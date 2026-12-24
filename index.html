@@ -466,7 +466,7 @@ const spot=h=>new T.Vector3(h.x*.85,h.g.position.y,h.g.position.z+.42);
 let home=new T.Vector3(), last=null, invite=friend();
 const RV={mur:{id:'mur',c:mur,j:0,lo:1.2,hi:2.1,bad:.36},dog:{id:'dog',c:dog,j:1,lo:2.3,hi:3.1,bad:.06},pal:{id:'pal',c:pal,j:0,ghost:true}};
 let riv=[RV.mur,RV.dog];
-const pace=()=>Math.max(.5,1.2-.08*(mem.lvl-1));
+const pace=()=>Math.max(.5,2-.15*(mem.lvl-1));
 const note=(s,k='')=>{const n=$('note');n.className=k;n.textContent=s};
 const count=(v,w)=>{const c=$('count');c.textContent=v;c.className=w?'w':'';void c.offsetWidth;if(v)c.classList.add('go')};
 const keys=$('keys');keys.innerHTML=[0,1,2].map(i=>`<button type="button" style="--i:${i}" data-k="${i}"></button>`).join('');
