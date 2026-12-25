@@ -244,6 +244,9 @@ const enb=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/
 const ask=new URLSearchParams(location.search), rows=l=>enb(l.map(w=>[w.en,w.ipa,w.ua].join('|')).join('\n')); let own=null;
 try{const l=unb(ask.get('w')||'').split('\n').map(r=>r.split('|')).filter(r=>r[0]&&r[2]).slice(0,40).map(([en,ipa,ua,id])=>({en,ipa:ipa||'',ua,id:+id||0,traps:(ALL.find(o=>o.en.toLowerCase()===en.toLowerCase())||{traps:[]}).traps}));
   if(l.length){own=SETS.length;SETS.push({name:'Мої слова',list:l,own:true})}}catch(e){console.warn('words not read',e)}
+/* &d=MMDD: the bot's race of the day, the same eight words for everybody; its best time goes back with the result */
+const DAY=own!==null&&SETS[own].list.length>=N&&/^\d{4}$/.test(ask.get('d')||'')?ask.get('d'):'';
+if(DAY)Object.assign(SETS[own],{name:'Забіг дня',list:SETS[own].list.slice(0,N)});
 const TG=()=>window.Telegram&&window.Telegram.WebApp, SITE=/(^|\.)github\.io$/.test(location.hostname);
 /* only a game opened with the bot's keyboard button may send data back; such a start carries no user data */
 const linked=()=>{const t=TG();return !!t&&!t.initData&&typeof t.sendData==='function'};
@@ -257,7 +260,7 @@ if(!mem.v5){if(mem.set)mem.set++;mem.v5=1}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
 
 /* a race takes the words known least; the bot's words keep their order; a missed word comes back first */
-const sess={runs:0,used:new Map(),again:new Set(),res:new Map()};
+const sess={runs:0,day:0,used:new Map(),again:new Set(),res:new Map()};
 const deal=set=>{const l=set.own?[...set.list]:shuffle([...set.list]),r=w=>sess.again.has(w.en)?-1:set.own?sess.used.get(w.en)||0:Math.max(0,mem.box[w.en]||0)+(sess.used.get(w.en)?1:0);
   const d=l.sort((a,b)=>r(a)-r(b)).slice(0,N);for(const w of shuffle([...BASE]))if(d.length<N&&!d.some(o=>o.en===w.en))d.push(w);return shuffle(d)};
 const traps=(w,set)=>{const mine=w.ua.split(/[,;]\s*/),t=w.traps.filter(x=>!mine.includes(x[0])).slice(0,2),has=new Set([w.ua,...t.map(x=>x[0])]);
@@ -612,15 +615,16 @@ function finish(){st.mode='end';st.end=st.splits[N]=st.t;const d=st.duel,pl=1+ri
   if(!d){st.fish+=[5,3,1][pl-1];mem.lvl=pl===1?Math.min(10,was+1):pl===3?Math.max(1,was-1):was}
   mem.fish+=st.fish;sess.runs++;sess.again.clear();W.forEach((w,i)=>{const bad=st.miss.has(i),k=w.id||w.en.toLowerCase();mem.box[w.en]=bad?-1:Math.min(5,Math.max(0,mem.box[w.en]||0)+1);
     if(bad)sess.again.add(w.en);sess.used.set(w.en,(sess.used.get(w.en)||0)+1);sess.res.set(k,Math.min(bad?0:1,sess.res.has(k)?sess.res.get(k):1))});save();
+  const daily=DAY&&!d&&st.race.set===own,t10=Math.round(st.end*10);if(daily){sess.day=Math.min(sess.day||t10,t10);$('save').textContent='Порівняти з іншими'}
   $('endT').textContent=d?(pl===1?'Рудик швидший!':'Друг швидший'):['Рудик перший!','Рудик другий','Рудик третій'][pl-1];
-  $('endP').textContent=`${secs(st.end)}, з першої спроби ${st.first} із ${N}`+(d?`. У друга ${secs(d.splits[N])}`:'');
+  $('endP').textContent=`${secs(st.end)}, з першої спроби ${st.first} із ${N}`+(d?`. У друга ${secs(d.splits[N])}`:daily&&sess.day<t10?`. Найкращий час ${secs(sess.day/10)}`:'');
   $('endW').replaceChildren(...W.map((w,i)=>{const l=document.createElement('li'),t=document.createElement('i');l.textContent=w.en;t.textContent=w.ua;if(st.miss.has(i))l.className='no';l.append(t);return l}));
   $('endF').textContent=`+${st.fish} ${many(st.fish,'рибка','рибки','рибок')}. `+(mem.lvl>was?`Рівень ${mem.lvl}: суперники тепер швидші.`:mem.lvl<was?`Рівень ${mem.lvl}: суперники трохи повільніші.`:st.miss.size?'Червоні слова прийдуть наступного разу.':`Рівень ${mem.lvl}.`);
   st.place=pl;
   wait(1.1,()=>sheet('end'))}
 const mine=()=>({...st.race,splits:[...st.splits],miss:[...st.miss].reduce((a,i)=>a|1<<i,0)});
 /* back to the bot: every word of this visit with 1 (right each time) or 0, and the run itself for a challenge; Telegram then closes the game */
-const send=dare=>{const r=mine();TG().sendData(JSON.stringify({v:1,n:sess.runs,t:Math.round(st.end*10),p:st.place,k:st.first,g:st.duel?Math.round(st.duel.splits[N]*10):0,r:[...sess.res].slice(-60),
+const send=dare=>{const r=mine();TG().sendData(JSON.stringify({v:1,n:sess.runs,t:Math.round(st.end*10),p:st.place,k:st.first,g:st.duel?Math.round(st.duel.splits[N]*10):0,r:[...sess.res].slice(-60),...(sess.day?{y:[DAY,sess.day]}:{}),
   ...(dare?{d:{w:r.words.map(w=>[w.en,w.ipa,w.ua]),s:r.splits.map(t=>Math.min(1295,Math.round(t*10))),m:r.miss}}:{})}))};
 function dare(){if(linked())return send(true);last=mine();const url=SITE?`${location.origin}${location.pathname}?w=${rows(last.words)}&g=${code(last)}`:'';
   $('dareM').textContent=`Коти на дахах 🐱\n${last.words.map((w,i)=>st.miss.has(i)?'🟥':'🟩').join('')} ${secs(st.end)}\nТі самі 8 слів. Добіжиш швидше?`;
@@ -669,7 +673,7 @@ const FISH=document.querySelector('#menu .fish').outerHTML;
 const hatPic=h=>`<svg class="hat" viewBox="0 0 40 34" aria-hidden="true"><path d="M6 25C6 13 12 8 20 8s14 5 14 17z" fill="${h.c}"/><circle cx="20" cy="6.500" r="5" fill="#fff" stroke="#b9c0d3" stroke-width="1.200"/><rect x="3" y="22" width="34" height="9.500" rx="4.700" fill="${h.b}"/></svg>`;
 function draw(){$('mL').textContent=mem.lvl;$('mF').textContent=mem.fish;
   $('hatL').innerHTML=HATS.map((h,i)=>{const have=mem.own.includes(i),on=mem.hat===i;return `<button type="button" id="hat${i}" data-i="${i}" aria-pressed="${on}" aria-label="Шапка ${h.n}${have?'':`, ціна ${h.p}`}"${!have&&mem.fish<h.p?' disabled':''}>${hatPic(h)}${have?(on?'обрана':'обрати'):h.p+' '+FISH}</button>`}).join('');
-  $('play').textContent=invite?'Прийняти виклик':'Грати';$('play').disabled=false;$('hint').textContent=invite?`Друг пробіг 8 слів за ${secs(invite.splits[N])}.`:''}
+  $('play').textContent=invite?'Прийняти виклик':'Грати';$('play').disabled=false;$('hint').textContent=invite?`Друг пробіг 8 слів за ${secs(invite.splits[N])}.`:DAY?'Сьогодні ці 8 слів у всіх однакові.':''}
 $('hatL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,h=HATS[i];snd.start();
   if(!mem.own.includes(i)){if(mem.fish<h.p)return;mem.fish-=h.p;mem.own.push(i);snd.fx('win')}else snd.fx('hop');
   mem.hat=i;save();wear();draw();$('hat'+i).focus()});
@@ -691,7 +695,7 @@ cv.addEventListener('click',e=>{if(st.mode!=='ready')return;const b=cv.getBoundi
 addEventListener('keydown',e=>{const k='123'.indexOf(e.key);if(k>=0&&e.key&&!e.metaKey&&!e.ctrlKey)pick(k)});
 
 /* ---------- run ---------- */
-if(own!==null)$('setL').insertAdjacentHTML('afterbegin',`<label><input type="radio" name="set" id="set${own}" value="${own}" checked><span>${invite?'Слова друга':'Мої слова'}</span></label>`);
+if(own!==null)$('setL').insertAdjacentHTML('afterbegin',`<label><input type="radio" name="set" id="set${own}" value="${own}" checked><span>${invite?'Слова друга':SETS[own].name}</span></label>`);
 else if($('set'+mem.set))$('set'+mem.set).checked=true;
 $('toBot').hidden=!SITE||/tgWebApp/.test(location.hash);
 if(/tgWebApp/.test(location.hash)){const s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=()=>{const t=TG();if(!t)return;t.ready();t.expand();try{t.disableVerticalSwipes();t.setHeaderColor('#15203B');t.setBackgroundColor('#15203B')}catch(e){}$('save').hidden=!linked()};document.head.append(s)}
