@@ -13,6 +13,21 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* ?from=yt_ads: where the visitor came from; the bot shows it as the mark game_yt_ads */
+const ask=new URLSearchParams(location.search), FROM=(ask.get('from')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24), SITE=/(^|\.)github\.io$/.test(location.hostname);
+/* How far visitors of the site get: opened the page, pressed "Play", reached the finish, went to Telegram. One hit per step and visit:
+   the mark of the link and the name of the step, no cookies and nothing about the person. Inside Telegram the bot counts by itself,
+   so nothing is sent from there. A blocked or slow counter does not touch the game. The numbers: https://koty-game.goatcounter.com */
+const tally=(()=>{const live=SITE&&!/tgWebApp/.test(location.hash)&&!navigator.webdriver, who=FROM||(ask.get('g')?'friend':'site'), seen=new Set();
+  return(step,title)=>{const name=who+'-'+step,key='koty-'+name;if(!live||seen.has(name))return;seen.add(name);
+    try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1')}catch(e){}
+    try{const url='https://koty-game.goatcounter.com/count?'+new URLSearchParams({p:name,t:title,e:true,ns:true,rnd:Math.random().toString(36).slice(2,7)});
+      if(!(navigator.sendBeacon&&navigator.sendBeacon(url)))new Image().src=url}catch(e){}}})();
+/* a page opened in the background counts when it is looked at */
+const opened=()=>{if(document.visibilityState!=='visible')return;document.removeEventListener('visibilitychange',opened);tally('1-open','1. Відкрив сторінку')};
+document.addEventListener('visibilitychange',opened);opened();
+</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Nunito:wght@800;900&family=Rubik:wght@700&display=swap">
 <style>
@@ -291,15 +306,13 @@ const N=8, STEP=7, LX=[-2.95,0,2.95], SIDE=5.6;
 /* the bot passes words in the address: ?w= base64url of rows "english|sound|translation|id", and &g= a friend's run */
 const unb=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
 const enb=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const ask=new URLSearchParams(location.search), rows=l=>enb(l.map(w=>[w.en,w.ipa,w.ua].join('|')).join('\n')); let own=null;
+const rows=l=>enb(l.map(w=>[w.en,w.ipa,w.ua].join('|')).join('\n')); let own=null;
 try{const l=unb(ask.get('w')||'').split('\n').map(r=>r.split('|')).filter(r=>r[0]&&r[2]).slice(0,40).map(([en,ipa,ua,id])=>({en,ipa:ipa||'',ua,id:+id||0,traps:(ALL.find(o=>o.en.toLowerCase()===en.toLowerCase())||{traps:[]}).traps}));
   if(l.length){own=SETS.length;SETS.push({name:'Мої слова',list:l,own:true})}}catch(e){console.warn('words not read',e)}
 /* &d=MMDD: the bot's race of the day, the same eight words for everybody; its best time goes back with the result */
 const DAY=own!==null&&SETS[own].list.length>=N&&/^\d{4}$/.test(ask.get('d')||'')?ask.get('d'):'';
 if(DAY)Object.assign(SETS[own],{name:'Забіг дня',list:SETS[own].list.slice(0,N)});
-/* ?from=yt_ads: where the visitor came from; the bot shows it as the mark game_yt_ads */
-const FROM=(ask.get('from')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24);
-const TG=()=>window.Telegram&&window.Telegram.WebApp, SITE=/(^|\.)github\.io$/.test(location.hostname);
+const TG=()=>window.Telegram&&window.Telegram.WebApp;
 /* only a game opened with the bot's keyboard button may send data back; such a start carries no user data */
 const linked=()=>{const t=TG();return !!t&&!t.initData&&typeof t.sendData==='function'};
 
@@ -895,7 +908,7 @@ function unpack(){const Y=fin.position.y;st.won.forEach((o,n)=>{const x=n?-1.5:1
       if(!o.f)return leap(new T.Vector3(x,Y,z),3);
       const g=put(o.f.md,S,x,Y+.3,z);g.rotation.z=o.f.tilt;g.userData={y:Y+.62,ph:n*2};toys.push(g);note(`${o.f.en} = ${o.f.ua}`,'ok');tw(.55,k=>{g.scale.setScalar(Math.max(.01,.92*k));g.position.y=Y+.3+.32*k},()=>g.userData.on=1,back)}),k=>k)},k=>k*k)})})}
 const WELL=[['I did it!','У мене вийшло!'],['So close!','Ще трохи!'],['Next time!','Іншим разом!']];
-function finish(){st.mode='end';st.end=st.splits[N]=st.t;const d=st.duel,pl=1+riv.filter(r=>r.done).length,W=st.race.words;
+function finish(){tally('3-finish','3. Дійшов до фінішу');st.mode='end';st.end=st.splits[N]=st.t;const d=st.duel,pl=1+riv.filter(r=>r.done).length,W=st.race.words;
   cat.cheer=1;turn(cat,0);cat.tag.visible=true;snd.music(false);snd.fx(pl===1?'win':'end');mice.forEach(m=>{if(m.row===N)m.t=9});
   if(!calm){for(const s of[-1.4,1.4])burst(new T.Vector3(s,fin.position.y+.6,FZ+.4),BULB,48,3.4,8.5);if(pl===1||st.first===N)fw.left=6}
   note('');$('card').hidden=true;const was=mem.lvl;
@@ -998,7 +1011,7 @@ $('toHats').addEventListener('click',()=>{wardrobe();solo('hatS')});$('toShelf')
 $('endG').addEventListener('click',e=>{if(e.target.closest('button')){menu();shelf();solo('shelf')}});
 for(const x of['hatX','shX'])$(x).addEventListener('click',()=>{lift3();dress(mem.hat);menu()});
 $('sets').addEventListener('change',e=>{if(+e.target.value!==own){mem.set=+e.target.value;save()}});
-$('play').addEventListener('click',()=>{const d=invite;invite=null;play(d)});
+$('play').addEventListener('click',()=>{tally('2-play','2. Натиснув «Грати»');const d=invite;invite=null;play(d)});
 $('again').addEventListener('click',()=>play(st.duel));
 $('toMenu').addEventListener('click',menu);$('dareB').addEventListener('click',dare);$('dareX').addEventListener('click',()=>sheet('end'));$('asPal').addEventListener('click',()=>play(last));
 const mute=()=>{$('mute').setAttribute('aria-pressed',!mem.sound);$('mute').setAttribute('aria-label',mem.sound?'Вимкнути звук':'Увімкнути звук')};mute();
@@ -1024,7 +1037,7 @@ addEventListener('keydown',e=>{const k='123'.indexOf(e.key);if(k>=0&&e.key&&!e.m
 /* ---------- run ---------- */
 if(own!==null)$('setL').insertAdjacentHTML('afterbegin',`<label><input type="radio" name="set" id="set${own}" value="${own}" checked><span>${invite?'Слова друга':SETS[own].name}</span></label>`);
 else if($('set'+mem.set))$('set'+mem.set).checked=true;
-$('toBot').hidden=!SITE||/tgWebApp/.test(location.hash);$('toBot').href='https://t.me/english_vocabulary_lab_bot?start=game_'+(FROM||(invite?'friend':'site'));
+$('toBot').hidden=!SITE||/tgWebApp/.test(location.hash);$('toBot').href='https://t.me/english_vocabulary_lab_bot?start=game_'+(FROM||(invite?'friend':'site'));$('toBot').addEventListener('click',()=>tally('4-telegram','4. Натиснув кнопку в Telegram'));
 if(/tgWebApp/.test(location.hash)){const s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=()=>{const t=TG();if(!t)return;t.ready();t.expand();try{t.disableVerticalSwipes();t.setHeaderColor('#15203B');t.setBackgroundColor('#15203B')}catch(e){}$('save').hidden=!linked()};document.head.append(s)}
 sky(skyOf(mem.lvl));size();heads([['mur',mur],['dog',dog],['pal',pal]],168,(id,u)=>pics[id]=u);shoot(25,[.9,1.2,3.1],[0,.42,0],150,snap=>{const g=gift('bird',S);thumb.gift=snap();S.remove(g)});wear();menu();view.x=view.tx;view.y=view.ty;step(.6);step(.6);R.render(S,cam);
 new ResizeObserver(()=>{size();R.render(S,cam)}).observe(cv);
@@ -1033,9 +1046,10 @@ const loop=ms=>{if(!on)return;requestAnimationFrame(loop);const raw=(ms-ms0)/100
   if(raw<.2&&fr<240){fr++;if(raw>.03)slow++;if(fr===90&&slow>50){dpr=1.25;R.shadowMap.enabled=false;S.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)});size()}}};
 window.game={fit,show,step,render:()=>R.render(S,cam),pick,st,stages,mem,sess,play,menu,rivals:()=>riv,stop:()=>on=false,info:R.info,S,cam,heroes:{cat,mur,dog,pal},bird:()=>B.m,sky:n=>sky(SKIES[n]),snd,deal,talk,FINDS,HATS,kit:{T,R,put,FINDS}};
 if(!window.HOLD)requestAnimationFrame(loop);
+tally('loaded','Гра завантажилась');
 }
 
-const fail=()=>{$('play').textContent='Гра не запустилася';$('hint').textContent='Цей перегляд не показує 3D. Спробуй відкрити сторінку в браузері телефона.'};
+const fail=()=>{tally('failed','Гра не запустилася');$('play').textContent='Гра не запустилася';$('hint').textContent='Цей перегляд не показує 3D. Спробуй відкрити сторінку в браузері телефона.'};
 const fonts=Promise.all([['900 60px Nunito','журнал EN'],['900 60px Manrope','EN'],['700 60px Rubik','журнал EN']].map(a=>document.fonts.load(...a))).catch(()=>{});
 Promise.race([fonts,new Promise(r=>setTimeout(r,1800))]).then(()=>{try{T?boot():fail()}catch(e){console.error(e);fail()}});
 }
